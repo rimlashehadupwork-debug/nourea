@@ -4,20 +4,43 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { useStore } from "@/context/StoreContext";
 
 export default function RegisterPage() {
   const router = useRouter();
   const { signIn } = useStore();
   const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setError("");
+    setLoading(true);
     const data = new FormData(e.currentTarget);
     const name = String(data.get("name") ?? "").trim();
     const email = String(data.get("email") ?? "");
+    const phone = String(data.get("phone") ?? "").trim();
+    const password = String(data.get("password") ?? "");
+
+    const supabase = createClient();
+    const { data: result, error: authError } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { full_name: name, phone },
+      },
+    });
+
+    if (authError) {
+      setError(authError.message);
+      setLoading(false);
+      return;
+    }
+
     signIn({ name: name || email.split("@")[0] || "Collector", email });
-    router.push("/");
+    router.push("/account");
   };
 
   return (
@@ -38,7 +61,16 @@ export default function RegisterPage() {
           </p>
         </div>
 
-        <form onSubmit={onSubmit} className="mt-10 space-y-4">
+        {error && (
+          <p
+            role="alert"
+            className="mt-6 border border-[#A6757B] bg-[#A6757B]/10 px-4 py-3 text-sm text-[#5E2C36]"
+          >
+            {error}
+          </p>
+        )}
+
+        <form onSubmit={onSubmit} className="mt-8 space-y-4">
           <div>
             <label
               htmlFor="name"
@@ -124,9 +156,10 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            className="mt-2 w-full bg-[#5E2C36] py-4 text-[0.7rem] font-semibold uppercase tracking-[0.25em] text-[#F7F2EC] transition-colors hover:bg-[#6d3441]"
+            disabled={loading}
+            className="mt-2 w-full bg-[#5E2C36] py-4 text-[0.7rem] font-semibold uppercase tracking-[0.25em] text-[#F7F2EC] transition-colors hover:bg-[#6d3441] disabled:opacity-60"
           >
-            Create Account
+            {loading ? "Creating Account…" : "Create Account"}
           </button>
         </form>
 
